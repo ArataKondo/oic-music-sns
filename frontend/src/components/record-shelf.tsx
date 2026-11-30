@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Defs, Stop, LinearGradient } from 'react-native-svg';
+import Svg, { Circle, Path, Defs, Stop, LinearGradient } from 'react-native-svg';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import type { FeedPost, TodayFeed } from '../services/posts-service';
@@ -12,7 +12,7 @@ import { ItunesLink } from './itunes-link';
 
 function Disc() {
   return <Svg width="100%" height="100%" viewBox="0 0 100 100" accessible={false}>
-    <Defs><LinearGradient id="vinyl" x2="1" y2="1"><Stop offset="0" stopColor="#171819"/><Stop offset="35%" stopColor="#535452"/><Stop offset="55%" stopColor="#181918"/><Stop offset="1" stopColor="#393836"/></LinearGradient></Defs>
+    <Defs><LinearGradient id="vinyl" x2="100%" y2="70%"><Stop offset="0" stopColor="#171819"/><Stop offset="35%" stopColor="#535452"/><Stop offset="55%" stopColor="#181918"/><Stop offset="1" stopColor="#393836"/></LinearGradient></Defs>
     <Circle cx="50" cy="50" r="49" fill="url(#vinyl)"/>
     {[26,30,34,38,42,46].map(r => <Circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#777" opacity={0.4} strokeWidth={0.45}/>)}
     <Circle cx="50" cy="50" r="17" fill="#dca066"/><Circle cx="50" cy="50" r="2" fill="#202420"/>
@@ -103,17 +103,33 @@ export function RecordWall({feed, ownId, busy, toggleLike, error, retry}: {
   }
   return <View style={{gap:16}}>
     {posts.length > 0 && <View style={s.wall}>
-      {posts.map(item => <Pressable key={item.id} accessibilityRole="button"
-        accessibilityLabel={item.display_name + 'の曲の詳細'} onPress={() => select(item.id)}
-        style={({pressed}) => [s.wallItem, pressed && {opacity: 0.8}]}>
-        <View style={s.wallDisc}><Disc/>
-          <View style={s.centerLabel}><Sleeve post={item}/></View>
-          <View style={s.peg}/>
+      {Array.from({ length: Math.ceil(posts.length / 2) }, (_, row) => (
+        <View key={posts[row * 2]!.id}>
+          <View style={s.bay}>
+            {posts.slice(row * 2, row * 2 + 2).map(item => (
+              <Pressable key={item.id} accessibilityRole="button"
+                accessibilityLabel={item.display_name + 'の曲の詳細'} onPress={() => select(item.id)}
+                style={({pressed}) => [s.wallItem, pressed && { opacity: 0.84 }]}>
+                <View style={s.album}>
+                  <View style={s.exposedDisc}><Disc/></View>
+                  <View style={s.jacket}><Sleeve post={item}/></View>
+                </View>
+                <View style={s.ticket}>
+                  <Text numberOfLines={2} style={s.song}>{item.track.title}</Text>
+                  <Text numberOfLines={1} style={s.artist}>{item.track.artist}</Text>
+                  <Text numberOfLines={1} style={s.owner}>{item.display_name}{item.study_year ? ' · '+item.study_year+'回生' : ''}</Text>
+                </View>
+              </Pressable>
+            ))}
+            {row * 2 + 1 === posts.length && <View style={s.wallItem}/>}
+          </View>
+          <View style={s.plank}>
+            <Svg accessible={false} width="100%" height="100%" viewBox="0 0 360 14" preserveAspectRatio="none">
+              <Path d="M0 3 Q54 6 108 4 T208 4 T360 3 M0 9 Q85 6 154 9 T280 10 T360 8 M65 9 Q90 4 118 8 T157 9" fill="none" stroke="#5e3929" strokeWidth="0.8" opacity={0.55}/>
+            </Svg>
+          </View>
         </View>
-        <Text style={styles.heading}>{item.track.title}</Text>
-        <Text style={styles.muted}>{item.track.artist}</Text>
-        <Text style={styles.text}>{item.display_name}{item.study_year ? ' · '+item.study_year+'回生' : ''}</Text>
-      </Pressable>)}
+      ))}
     </View>}
     {post && <RecordDetails post={post} heading={post.display_name+'さんの今日の1曲'} close={close}>
             {feed.friends.some(f=>f.user_id===post.author_id) && <Text style={styles.muted}>友達</Text>}
@@ -128,13 +144,21 @@ export function RecordWall({feed, ownId, busy, toggleLike, error, retry}: {
   </View>;
 }
 const s=StyleSheet.create({
-  wall:{flexDirection:'row',flexWrap:'wrap',justifyContent:'space-between',rowGap:26,
-    backgroundColor:'#eee6db',padding:16,borderRadius:18},
-  wallItem:{width:'47%',gap:3,alignItems:'center'},
-  wallDisc:{width:'100%',aspectRatio:1,alignItems:'center',justifyContent:'center',
-    shadowColor:'#302921',shadowOffset:{width:1,height:4},shadowOpacity:0.23,shadowRadius:3},
-  centerLabel:{position:'absolute',width:'46%',aspectRatio:1,borderRadius:999,overflow:'hidden'},
-  peg:{position:'absolute',width:6,height:6,borderRadius:3,backgroundColor:'#c6b49a',borderWidth:1,borderColor:'#6d6052'},
+  wall:{backgroundColor:'#443228',borderColor:'#79523a',borderWidth:5,borderRadius:6,overflow:'hidden'},
+  bay:{flexDirection:'row',alignItems:'stretch',gap:12,paddingHorizontal:10,paddingTop:18,
+    backgroundColor:'#49372d',borderTopWidth:5,borderTopColor:'#352820'},
+  wallItem:{flex:1,minWidth:0,justifyContent:'flex-end'},
+  album:{width:'100%',maxWidth:235,aspectRatio:1.12,alignSelf:'center'},
+  exposedDisc:{position:'absolute',right:0,top:0,width:'84%',aspectRatio:1},
+  jacket:{position:'absolute',left:0,bottom:0,width:'84%',aspectRatio:1,borderWidth:1,
+    borderColor:'#c5ae93',boxShadow:'2px 3px 5px rgba(18,12,8,0.48)'},
+  ticket:{backgroundColor:'#f1e7d3',paddingHorizontal:7,paddingVertical:6,marginTop:4,
+    borderLeftWidth:2,borderLeftColor:'#c8b79d'},
+  song:{fontSize:15,lineHeight:19,fontWeight:'700',color:'#30241e'},
+  artist:{fontSize:13,lineHeight:17,color:'#514338'},
+  owner:{fontSize:12,lineHeight:16,color:'#655246',marginTop:3},
+  plank:{height:15,backgroundColor:'#a27652',borderTopWidth:3,borderTopColor:'#cfaa80',
+    borderBottomWidth:2,borderBottomColor:'#68452e'},
   row:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-end',paddingHorizontal:6},
   record:{width:'48%',paddingTop:14},
   disc:{width:'94%',aspectRatio:1,alignSelf:'center'},
