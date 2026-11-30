@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path, Defs, Stop, LinearGradient } from 'react-native-svg';
+import { Platform, Animated, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../hooks/use-reduced-motion';
 import type { FeedPost, TodayFeed } from '../services/posts-service';
@@ -11,34 +10,40 @@ import { JacketArtwork } from './jacket-artwork';
 import { ItunesLink } from './itunes-link';
 
 function Disc() {
-  return <Svg width="100%" height="100%" viewBox="0 0 100 100" accessible={false}>
-    <Defs><LinearGradient id="vinyl" x2="100%" y2="70%"><Stop offset="0" stopColor="#171819"/><Stop offset="35%" stopColor="#535452"/><Stop offset="55%" stopColor="#181918"/><Stop offset="1" stopColor="#393836"/></LinearGradient></Defs>
-    <Circle cx="50" cy="50" r="49" fill="url(#vinyl)"/>
-    {[26,30,34,38,42,46].map(r => <Circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#777" opacity={0.4} strokeWidth={0.45}/>)}
-    <Circle cx="50" cy="50" r="17" fill="#dca066"/><Circle cx="50" cy="50" r="2" fill="#202420"/>
-  </Svg>;
+  return <Image accessible={false} source={require('../../assets/vinyl.png')} resizeMode="contain"
+    style={{width:'100%', height:'100%'}}/>;
+}
+
+function ShelfRow({children}: {children: ReactNode}) {
+  return <View>
+    <View style={s.row}>{children}</View>
+    <View style={s.ledge}>
+      <Image accessible={false} source={require('../../assets/walnut.jpg')} resizeMode="cover"
+        style={{width:'100%',height:'100%'}}/>
+    </View>
+  </View>;
 }
 function Sleeve({ post }: { post: FeedPost }) {
   return <View style={s.sleeve}>{post.track.artwork_url
     ? <JacketArtwork key={post.track.artwork_url} original={post.track.artwork_url} title={post.track.title}/>
     : <Text style={s.initial}>{post.track.title.slice(0,1)}</Text>}</View>;
 }
-function RecordButton({post, open, disabled = false}: {
-  post?: FeedPost; open: () => void; disabled?: boolean;
+function RecordButton({post, open, community = false, disabled = false}: {
+  post?: FeedPost; open: () => void; community?: boolean; disabled?: boolean;
 }) {
   const lift = useRef(new Animated.Value(0)).current;
   const reduced = useReducedMotion();
   function move(toValue: number) {
-    Animated.timing(lift,{toValue,duration:reduced ? 0 : 130,useNativeDriver:true}).start();
+    Animated.timing(lift,{toValue,duration:reduced ? 0 : 130,useNativeDriver: Platform.OS !== 'web'}).start();
   }
   return <Pressable style={s.record} accessibilityRole="button" disabled={disabled} accessibilityState={{disabled}}
-    accessibilityLabel={post ? '自分の曲の詳細' : '曲を選ぶ'}
+    accessibilityLabel={post ? (community ? post.display_name+'の曲の詳細' : '自分の曲の詳細') : '曲を選ぶ'}
     onPressIn={()=>move(-12)} onPressOut={()=>move(0)} onPress={open}>
     <Animated.View pointerEvents="none" style={[s.disc,{transform:[{translateY:lift}]}]}><Disc/></Animated.View>
     <View style={s.case}>{post ? <Sleeve post={post}/> : <View style={s.sleeve}><Text style={s.initial}>＋</Text></View>}
       <View style={s.caption}>{post ? <>
-      <Text style={styles.heading}>{post.track.title}</Text><Text style={styles.muted}>{post.track.artist}</Text>
-      <Text style={styles.text}>投稿済み</Text>
+      <Text numberOfLines={2} style={s.song}>{post.track.title}</Text><Text numberOfLines={1} style={s.artist}>{post.track.artist}</Text>
+      <Text numberOfLines={1} style={s.owner}>{community ? post.display_name + (post.study_year ? ' · '+post.study_year+'回生' : '') : '投稿済み'}</Text>
       </> : <Text style={styles.heading}>曲を選ぶ</Text>}
     </View></View>
   </Pressable>;
@@ -70,13 +75,10 @@ export function OwnRecordShelf({post, remaining, busy, choose}: {
   return <View style={{gap: 8}}>
     <Text accessibilityRole="header" style={styles.heading}>あなたの今日の1曲</Text>
     {!post && <Text style={styles.muted}>今日の投稿 あと{remaining}回</Text>}
-    <View>
-      <View style={[s.row, {justifyContent: 'center'}]}>
+    <ShelfRow>
         <RecordButton post={post} disabled={!post && (busy || remaining === 0)}
           open={() => post ? setOpenedId(post.id) : choose()} />
-      </View>
-      <View style={s.ledge}/>
-    </View>
+    </ShelfRow>
     {post && openedId === post.id &&
       <RecordDetails post={post} heading="あなたの今日の1曲" close={() => setOpenedId(null)} />}
   </View>;
@@ -104,31 +106,12 @@ export function RecordWall({feed, ownId, busy, toggleLike, error, retry}: {
   return <View style={{gap:16}}>
     {posts.length > 0 && <View style={s.wall}>
       {Array.from({ length: Math.ceil(posts.length / 2) }, (_, row) => (
-        <View key={posts[row * 2]!.id}>
-          <View style={s.bay}>
-            {posts.slice(row * 2, row * 2 + 2).map(item => (
-              <Pressable key={item.id} accessibilityRole="button"
-                accessibilityLabel={item.display_name + 'の曲の詳細'} onPress={() => select(item.id)}
-                style={({pressed}) => [s.wallItem, pressed && { opacity: 0.84 }]}>
-                <View style={s.album}>
-                  <View style={s.exposedDisc}><Disc/></View>
-                  <View style={s.jacket}><Sleeve post={item}/></View>
-                </View>
-                <View style={s.ticket}>
-                  <Text numberOfLines={2} style={s.song}>{item.track.title}</Text>
-                  <Text numberOfLines={1} style={s.artist}>{item.track.artist}</Text>
-                  <Text numberOfLines={1} style={s.owner}>{item.display_name}{item.study_year ? ' · '+item.study_year+'回生' : ''}</Text>
-                </View>
-              </Pressable>
-            ))}
-            {row * 2 + 1 === posts.length && <View style={s.wallItem}/>}
-          </View>
-          <View style={s.plank}>
-            <Svg accessible={false} width="100%" height="100%" viewBox="0 0 360 14" preserveAspectRatio="none">
-              <Path d="M0 3 Q54 6 108 4 T208 4 T360 3 M0 9 Q85 6 154 9 T280 10 T360 8 M65 9 Q90 4 118 8 T157 9" fill="none" stroke="#5e3929" strokeWidth="0.8" opacity={0.55}/>
-            </Svg>
-          </View>
-        </View>
+        <ShelfRow key={posts[row * 2]!.id}>
+          {posts.slice(row * 2, row * 2 + 2).map(item =>
+            <RecordButton key={item.id} post={item} community open={() => select(item.id)}/>
+          )}
+          {row * 2 + 1 === posts.length && <View style={s.record}/>}
+        </ShelfRow>
       ))}
     </View>}
     {post && <RecordDetails post={post} heading={post.display_name+'さんの今日の1曲'} close={close}>
@@ -144,28 +127,19 @@ export function RecordWall({feed, ownId, busy, toggleLike, error, retry}: {
   </View>;
 }
 const s=StyleSheet.create({
-  wall:{backgroundColor:'#443228',borderColor:'#79523a',borderWidth:5,borderRadius:6,overflow:'hidden'},
-  bay:{flexDirection:'row',alignItems:'stretch',gap:12,paddingHorizontal:10,paddingTop:18,
-    backgroundColor:'#49372d',borderTopWidth:5,borderTopColor:'#352820'},
-  wallItem:{flex:1,minWidth:0,justifyContent:'flex-end'},
-  album:{width:'100%',maxWidth:235,aspectRatio:1.12,alignSelf:'center'},
-  exposedDisc:{position:'absolute',right:0,top:0,width:'84%',aspectRatio:1},
-  jacket:{position:'absolute',left:0,bottom:0,width:'84%',aspectRatio:1,borderWidth:1,
-    borderColor:'#c5ae93',boxShadow:'2px 3px 5px rgba(18,12,8,0.48)'},
-  ticket:{backgroundColor:'#f1e7d3',paddingHorizontal:7,paddingVertical:6,marginTop:4,
-    borderLeftWidth:2,borderLeftColor:'#c8b79d'},
+  wall:{gap:12},
   song:{fontSize:15,lineHeight:19,fontWeight:'700',color:'#30241e'},
   artist:{fontSize:13,lineHeight:17,color:'#514338'},
   owner:{fontSize:12,lineHeight:16,color:'#655246',marginTop:3},
-  plank:{height:15,backgroundColor:'#a27652',borderTopWidth:3,borderTopColor:'#cfaa80',
-    borderBottomWidth:2,borderBottomColor:'#68452e'},
-  row:{flexDirection:'row',justifyContent:'space-between',alignItems:'flex-end',paddingHorizontal:6},
-  record:{width:'48%',paddingTop:14},
+  row:{flexDirection:'row',justifyContent:'center',alignItems:'flex-end',gap:'4%',paddingHorizontal:12,paddingTop:14},
+  record:{width:'48%',maxWidth:220,paddingTop:6},
   disc:{width:'94%',aspectRatio:1,alignSelf:'center'},
-  case:{marginTop:'-58%',backgroundColor:'#faf7ec',borderWidth:1,borderColor:'#ded7c6'},
-  sleeve:{width:'100%',aspectRatio:1,backgroundColor:'#72988b',alignItems:'center',justifyContent:'center'},
-  initial:{fontSize:34,color:'#fff'},caption:{padding:7,gap:2},
-  ledge:{height:9,borderRadius:2,backgroundColor:'#c69a64',borderTopColor:'#e9c99b',borderTopWidth:3},
+  case:{marginTop:'-72%',backgroundColor:'#f3eddf',borderWidth:1,borderColor:'#cfc6b7',
+    boxShadow:'1px 3px 6px rgba(40,28,17,0.24)'},
+  sleeve:{width:'100%',aspectRatio:1,backgroundColor:'#54483e',alignItems:'center',justifyContent:'center'},
+  initial:{fontSize:32,color:'#f2e8d6'},caption:{padding:8,gap:2},
+  ledge:{height:15,borderRadius:2,backgroundColor:'#624533',borderTopColor:'#ba9773',borderTopWidth:2,
+    borderBottomWidth:2,borderBottomColor:'#493227',boxShadow:'0px 4px 5px rgba(50,35,24,0.25)'},
   overlay:{flex:1,justifyContent:'flex-end',backgroundColor:'rgba(18,27,21,.46)'},
   sheet:{maxHeight:'85%',borderTopLeftRadius:24,borderTopRightRadius:24,backgroundColor:'#fbf9ef',overflow:'hidden'},
   content:{padding:24,gap:10,alignItems:'center'},
