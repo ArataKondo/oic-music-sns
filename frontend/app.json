@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "OIC music",
+    "slug": "oic-music-sns",
+    "version": "0.2.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "platforms": [
+      "ios",
+      "android",
+      "web"
+    ],
+    "ios": {
+      "supportsTablet": false
+    },
+    "android": {},
+    "backgroundColor": "#ece8ec",
+    "plugins": [
+      "expo-secure-store"
+    ]
+  }
+}

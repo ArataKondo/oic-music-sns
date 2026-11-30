@@ -1,0 +1,11 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "OIC: Expoを起動", "type": "shell", "command": "npm run dev", "options": { "cwd": "${workspaceFolder}/frontend" }, "isBackground": true, "problemMatcher": [], "presentation": { "reveal": "always", "panel": "dedicated" } },
+    { "label": "OIC: 型チェック", "type": "shell", "command": "npm run typecheck", "options": { "cwd": "${workspaceFolder}/frontend" }, "problemMatcher": "$tsc" },
+    { "label": "OIC: テスト", "type": "shell", "command": "npm test", "options": { "cwd": "${workspaceFolder}/frontend" }, "problemMatcher": [], "group": "test" },
+    { "label": "OIC: 両OS向けバンドル作成", "type": "shell", "command": "npm run build", "options": { "cwd": "${workspaceFolder}/frontend" }, "problemMatcher": [], "group": { "kind": "build", "isDefault": true } },
+    { "label": "OIC: iOS開発ビルド", "type": "shell", "command": "npm run ios", "options": { "cwd": "${workspaceFolder}/frontend" }, "problemMatcher": [] },
+    { "label": "OIC: Android開発ビルド", "type": "shell", "command": "npm run android", "options": { "cwd": "${workspaceFolder}/frontend" }, "problemMatcher": [] }
+  ]
+}
